@@ -1,0 +1,14 @@
+# Inventory Handover Starter
+
+Try the Network Inventory Handover Check with fictional inventory snapshots and a reviewed approval file. The workflow compares the two CSVs and uploads a JSON report whether the approval check passes or fails.
+
+[Marketplace action](https://github.com/marketplace/actions/network-inventory-handover-check) · [Live browser demo](https://www.samzemeer.com/#handover-demo)
+
+## Try an unapproved owner change
+
+1. Select **Use this template** to create your own repository. In **Actions**, run **Check inventory handover** on `main`. The supplied snapshots match the approval file, so the check passes.
+2. On a new branch in your copy, edit [inventory/proposed.csv](inventory/proposed.csv). Change the owner of `demo-01` from `Field Engineering` to `Security Operations`. Keep [the reviewed approval file](inventory/expected-changes.json) as it is and open a pull request.
+3. Open the failed workflow run. The approval check exits with code `3`. The summary shows **2 expected, 1 unexpected, and 1 missing** change.
+4. Under **Artifacts**, download **handover-report** and open `handover-report.json`. The unexpected change is the transfer to Security Operations. The missing change is the approved transfer to Field Engineering.
+
+To make a failed approval check block merges, require the `compare` status check in your copy's branch protection rule or ruleset. The [workflow](.github/workflows/handover.yml) pins the action to the v1.7.0 release commit.
