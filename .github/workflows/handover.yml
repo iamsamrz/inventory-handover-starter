@@ -1,0 +1,22 @@
+name: Check inventory handover
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the inventories
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify handover approvals
+        uses: iamsamrz/network-inventory-validator@60b048c500793d4d00d21c3b09a4f40e36fa78e0 # v1.7.0
+        with:
+          baseline: inventory/baseline.csv
+          proposed: inventory/proposed.csv
+          expected-changes: inventory/expected-changes.json
