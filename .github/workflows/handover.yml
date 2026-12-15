@@ -15,7 +15,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify handover approvals
-        uses: iamsamrz/network-inventory-validator@c3d9353f99302f215fc66c6ac6415229c368e1b2 # v1.9.0
+        uses: iamsamrz/network-inventory-validator@0e766741caa263e00d591fea850c86c45a6ab9bb # annotation verification
         with:
           baseline: inventory/baseline.csv
           proposed: inventory/proposed.csv
