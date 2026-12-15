@@ -11,7 +11,7 @@ Try the Network Inventory Handover Check with fictional inventory snapshots and 
 3. Open the failed workflow run. The approval check exits with code `3`. The summary shows **2 expected, 1 unexpected, and 1 missing** change.
 4. Under **Artifacts**, download **handover-report** and open `handover-report.json`. The unexpected change is the transfer to Security Operations. The missing change is the approved transfer to Field Engineering.
 
-The [workflow](.github/workflows/handover.yml) pins the action to the v1.8.0 release commit.
+The [workflow](.github/workflows/handover.yml) pins the action to the v1.9.0 release commit.
 
 ## Require the approval check in your copy
 
