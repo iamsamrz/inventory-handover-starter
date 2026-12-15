@@ -32,7 +32,8 @@ expected changes, and approval scope from the exact base commit recorded
 in the PR event and reads `inventory/proposed.csv` from the PR head.
 
 Open a policy-only PR that changes just the approval JSON, the scope JSON,
-or both. The regular handover check validates the policy files on that PR.
+or both. The regular handover check validates the policy files on that PR. Its Actions
+summary lists added and removed exact approvals and scope permissions.
 Any PR that also changes inventory runs the full comparison. Merge the
 policy changes first, then open and label the proposed inventory PR. The included scope allows only
 the three fictional changes already approved on the starter's default branch.
