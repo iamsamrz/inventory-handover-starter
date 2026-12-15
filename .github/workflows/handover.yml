@@ -13,8 +13,62 @@ jobs:
       - name: Check out the inventories
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          fetch-depth: 0
           persist-credentials: false
+
+      - name: Identify policy-only pull requests
+        id: changes
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changed=$(mktemp)
+          git diff --no-renames --name-only -z "$BASE_SHA...$HEAD_SHA" > "$changed"
+          policy_only=false
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              inventory/expected-changes.json|inventory/approval-scope.json) policy_only=true ;;
+              *) policy_only=false; break ;;
+            esac
+          done < "$changed"
+          printf 'policy-only=%s\n' "$policy_only" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the policy validators
+        if: steps.changes.outputs.policy-only == 'true'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: iamsamrz/network-inventory-validator
+          ref: fb96b4e5279cc6f595a5e7ec71fd31397b519447 # v1.11.0
+          path: .handover-validator
+          persist-credentials: false
+
+      - name: Validate approval and scope files
+        if: steps.changes.outputs.policy-only == 'true'
+        shell: bash
+        run: |
+          python3 -I - <<'PY'
+          from pathlib import Path
+          from runpy import run_path
+
+          validator = run_path('.handover-validator/validate_inventory.py')
+          for filename, validate in (
+              ('expected-changes.json', 'read_expected_changes'),
+              ('approval-scope.json', 'read_approval_scope'),
+          ):
+              path = Path('inventory') / filename
+              if not path.is_file() or path.is_symlink() or path.parent.is_symlink():
+                  raise SystemExit(f'{path}: expected a regular policy file')
+              try:
+                  validator[validate](path)
+              except (OSError, ValueError) as error:
+                  raise SystemExit(f'{path}: {error}') from None
+              print(f'{path}: valid')
+          PY
+
       - name: Verify handover approvals
+        if: steps.changes.outputs.policy-only != 'true'
         uses: iamsamrz/network-inventory-validator@fb96b4e5279cc6f595a5e7ec71fd31397b519447 # v1.11.0
         with:
           baseline: inventory/baseline.csv
