@@ -1,0 +1,90 @@
+"""Validate proposed handover policies and summarize their changes from the PR base."""
+
+import os
+import subprocess
+from html import escape
+from pathlib import Path
+from runpy import run_path
+from tempfile import TemporaryDirectory
+
+
+def read_base_policy(base, path, validate):
+    entry = subprocess.check_output(["git", "ls-tree", base, "--", str(path)])
+    if not entry:
+        return {}
+    content = subprocess.check_output(["git", "show", f"{base}:{path}"])
+    with TemporaryDirectory() as directory:
+        snapshot = Path(directory) / path.name
+        snapshot.write_bytes(content)
+        return validate(snapshot)
+
+
+def approval_rows(policy):
+    return {
+        (entry["site_id"], kind, entry.get("previous_owner", ""), entry.get("owner", ""))
+        for kind, entries in policy.items()
+        for entry in entries
+    }
+
+
+def scope_rows(policy):
+    return {(site, kind) for site, kinds in policy.items() for kind in kinds}
+
+
+def markdown_cell(value):
+    special = str.maketrans({char: f"&#{ord(char)};" for char in "|[]*_~`\\#"})
+    return escape(" ".join(value.splitlines())).translate(special)
+
+
+def summarize_changes(summary, columns, previous, proposed):
+    added = proposed - previous
+    removed = previous - proposed
+    if not (added or removed):
+        summary.append("No changes.")
+        return
+    summary.extend([
+        "| " + " | ".join(("Change", *columns)) + " |",
+        "| " + " | ".join(["---"] * (len(columns) + 1)) + " |",
+    ])
+    for change, rows in (("Added", added), ("Removed", removed)):
+        for row in sorted(rows):
+            cells = [change, *(markdown_cell(value) or "—" for value in row)]
+            summary.append("| " + " | ".join(cells) + " |")
+
+
+def main():
+    validator = run_path(".handover-validator/validate_inventory.py")
+    base = os.environ["BASE_SHA"]
+    summary = ["## Handover policy changes", ""]
+    policies = (
+        ("expected-changes.json", "read_expected_changes", "Exact approvals", approval_rows,
+         ("Site ID", "Change type", "Previous owner", "Proposed owner")),
+        ("approval-scope.json", "read_approval_scope", "Scope permissions", scope_rows,
+         ("Site ID", "Change type")),
+    )
+    for filename, reader, title, rows, columns in policies:
+        path = Path("inventory") / filename
+        validate = validator[reader]
+        if not path.is_file() or path.is_symlink() or path.parent.is_symlink():
+            raise SystemExit(f"{path}: expected a regular policy file")
+        try:
+            proposed = validate(path)
+        except (OSError, ValueError) as error:
+            raise SystemExit(f"{path}: {error}") from None
+        print(f"{path}: valid")
+
+        summary.extend([f"### {title}", ""])
+        try:
+            previous = read_base_policy(base, path, validate)
+        except (OSError, ValueError):
+            summary.append("The base policy is invalid, so a change summary is unavailable.")
+        else:
+            summarize_changes(summary, columns, rows(previous), rows(proposed))
+        summary.append("")
+
+    with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as destination:
+        destination.write("\n".join(summary) + "\n")
+
+
+if __name__ == "__main__":
+    main()

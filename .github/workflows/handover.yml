@@ -44,28 +44,12 @@ jobs:
           path: .handover-validator
           persist-credentials: false
 
-      - name: Validate approval and scope files
+      - name: Validate and summarize approval policy
         if: steps.changes.outputs.policy-only == 'true'
         shell: bash
-        run: |
-          python3 -I - <<'PY'
-          from pathlib import Path
-          from runpy import run_path
-
-          validator = run_path('.handover-validator/validate_inventory.py')
-          for filename, validate in (
-              ('expected-changes.json', 'read_expected_changes'),
-              ('approval-scope.json', 'read_approval_scope'),
-          ):
-              path = Path('inventory') / filename
-              if not path.is_file() or path.is_symlink() or path.parent.is_symlink():
-                  raise SystemExit(f'{path}: expected a regular policy file')
-              try:
-                  validator[validate](path)
-              except (OSError, ValueError) as error:
-                  raise SystemExit(f'{path}: {error}') from None
-              print(f'{path}: valid')
-          PY
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 -I .github/scripts/summarize_handover_policy.py
 
       - name: Verify handover approvals
         if: steps.changes.outputs.policy-only != 'true'
