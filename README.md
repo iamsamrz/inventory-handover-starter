@@ -11,4 +11,15 @@ Try the Network Inventory Handover Check with fictional inventory snapshots and 
 3. Open the failed workflow run. The approval check exits with code `3`. The summary shows **2 expected, 1 unexpected, and 1 missing** change.
 4. Under **Artifacts**, download **handover-report** and open `handover-report.json`. The unexpected change is the transfer to Security Operations. The missing change is the approved transfer to Field Engineering.
 
-To make a failed approval check block merges, require the `compare` status check in your copy's branch protection rule or ruleset. The [workflow](.github/workflows/handover.yml) pins the action to the v1.7.0 release commit.
+The [workflow](.github/workflows/handover.yml) pins the action to the v1.7.0 release commit.
+
+## Require the approval check in your copy
+
+The public starter requires the `compare` job before a pull request can merge into `main`. Set up the same gate in your own repository after the workflow has run at least once.
+
+1. Open **Settings → Rules → Rulesets** and create a **New branch ruleset**.
+2. Set enforcement to **Active** and target `main`.
+3. Enable **Require a pull request before merging** and **Require status checks to pass**. Add `compare` as a required check and save the ruleset.
+4. Try the unapproved owner change above. GitHub blocks the merge while `compare` fails. Restore the approved owner and push again to see the check pass.
+
+For availability and configuration details, see [GitHub's ruleset documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository).
