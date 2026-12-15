@@ -31,8 +31,10 @@ Apply the `base-approved-handover` label to opt a pull request into the
 expected changes, and approval scope from the exact base commit recorded
 in the PR event and reads `inventory/proposed.csv` from the PR head.
 
-Review and merge updates to the baseline, approval, or scope in a separate
-PR before submitting the proposed inventory. The included scope allows only
+Open a policy-only PR that changes just the approval JSON, the scope JSON,
+or both. The regular handover check validates the policy files on that PR.
+Any PR that also changes inventory runs the full comparison. Merge the
+policy changes first, then open and label the proposed inventory PR. The included scope allows only
 the three fictional changes already approved on the starter's default branch.
 Find the uploaded JSON in the `base-approved-handover-report` artifact.
 
