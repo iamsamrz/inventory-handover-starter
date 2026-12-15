@@ -2,10 +2,6 @@
   "added": [],
   "removed": [],
   "owner_changed": [
-    {
-      "site_id": "demo-01",
-      "previous_owner": "Network Operations",
-      "owner": "Field Engineering"
-    }
+    {"site_id": "demo-02", "previous_owner": "Field Engineering", "owner": "Security Operations"}
   ]
 }
