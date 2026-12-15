@@ -23,3 +23,19 @@ The public starter requires the `compare` job before a pull request can merge in
 4. Try the unapproved owner change above. GitHub blocks the merge while `compare` fails. Restore the approved owner and push again to see the check pass.
 
 For availability and configuration details, see [GitHub's ruleset documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository).
+
+## Check a PR against base-branch approvals
+
+Apply the `base-approved-handover` label to opt a pull request into the
+**Check base-approved handover** workflow. It reads the baseline CSV,
+expected changes, and approval scope from the exact base commit recorded
+in the PR event and reads `inventory/proposed.csv` from the PR head.
+
+Review and merge updates to the baseline, approval, or scope in a separate
+PR before submitting the proposed inventory. The included scope allows only
+the three fictional changes already approved on the starter's default branch.
+Find the uploaded JSON in the `base-approved-handover-report` artifact.
+
+The check skips PRs without the label. Review changes to this workflow
+separately and protect workflow changes with repository review rules if you
+rely on it as a merge gate.
