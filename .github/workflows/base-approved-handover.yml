@@ -1,0 +1,45 @@
+name: Check base-approved handover
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: contains(github.event.pull_request.labels.*.name, 'base-approved-handover')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the proposed inventory
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Check out the PR base commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .handover-base
+          persist-credentials: false
+
+      - name: Reject symbolic links in inventory inputs
+        shell: bash
+        run: |
+          for path in inventory/proposed.csv .handover-base/inventory/{baseline.csv,expected-changes.json,approval-scope.json}; do
+            if [[ ! -f "$path" || -L "$path" || -L "${path%/*}" ]]; then
+              printf 'Required inventory input must be a regular file: %s\n' "$path" >&2
+              exit 2
+            fi
+          done
+
+      - name: Verify the proposed inventory against base approvals
+        uses: iamsamrz/network-inventory-validator@fb96b4e5279cc6f595a5e7ec71fd31397b519447 # v1.11.0
+        with:
+          baseline: .handover-base/inventory/baseline.csv
+          expected-changes: .handover-base/inventory/expected-changes.json
+          approval-scope: .handover-base/inventory/approval-scope.json
+          proposed: inventory/proposed.csv
+          artifact-name: base-approved-handover-report
