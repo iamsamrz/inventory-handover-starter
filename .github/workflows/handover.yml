@@ -36,22 +36,31 @@ jobs:
           done < "$changed"
           printf 'policy-only=%s\n' "$policy_only" >> "$GITHUB_OUTPUT"
 
-      - name: Check out the policy validators
-        if: steps.changes.outputs.policy-only == 'true'
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: iamsamrz/network-inventory-validator
-          ref: fb96b4e5279cc6f595a5e7ec71fd31397b519447 # v1.11.0
-          path: .handover-validator
-          persist-credentials: false
-
-      - name: Validate and summarize approval policy
+      - name: Read policy files from the PR base
+        id: base
         if: steps.changes.outputs.policy-only == 'true'
         shell: bash
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          STRICT_SCOPE: ${{ vars.HANDOVER_STRICT_SCOPE == 'true' || contains(github.event.pull_request.labels.*.name, 'strict-handover-scope') }}
-        run: python3 -I .github/scripts/summarize_handover_policy.py
+        run: |
+          policy_dir=$(mktemp -d "$RUNNER_TEMP/handover-base.XXXXXX")
+          for file in expected-changes approval-scope; do
+            source="$BASE_SHA:inventory/$file.json"
+            if git cat-file -e "$source"; then
+              git show "$source" > "$policy_dir/$file.json"
+              printf '%s=%s\n' "$file" "$policy_dir/$file.json" >> "$GITHUB_OUTPUT"
+            fi
+          done
+
+      - name: Validate and summarize approval policy
+        if: steps.changes.outputs.policy-only == 'true'
+        uses: iamsamrz/network-inventory-validator/policy-check@5c7fc1fe6a443869b39f3aff68a7d4c879d42353
+        with:
+          base-approvals: ${{ steps.base.outputs.expected-changes }}
+          base-scope: ${{ steps.base.outputs.approval-scope }}
+          proposed-approvals: inventory/expected-changes.json
+          proposed-scope: inventory/approval-scope.json
+          mode: ${{ (vars.HANDOVER_STRICT_SCOPE == 'true' || contains(github.event.pull_request.labels.*.name, 'strict-handover-scope')) && 'strict' || 'warn' }}
 
       - name: Verify handover approvals
         if: steps.changes.outputs.policy-only != 'true'
