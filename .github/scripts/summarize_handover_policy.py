@@ -55,7 +55,9 @@ def summarize_changes(summary, columns, previous, proposed):
 def main():
     validator = run_path(".handover-validator/validate_inventory.py")
     base = os.environ["BASE_SHA"]
-    summary = ["## Handover policy changes", ""]
+    strict_scope = os.environ.get("STRICT_SCOPE") == "true"
+    mode = "Strict" if strict_scope else "Warn"
+    summary = ["## Handover policy changes", "", f"Scope mode: **{mode}**", ""]
     policies = (
         ("expected-changes.json", "read_expected_changes", "Exact approvals", approval_rows,
          ("Site ID", "Change type", "Previous owner", "Proposed owner")),
@@ -103,14 +105,17 @@ def main():
     else:
         summary.append("Every exact approval is covered by the scope.")
 
-    if "approval-scope.json" in base_policies:
-        base_scope = scope_rows(base_policies["approval-scope.json"])
+    extra_permissions = []
+    if "approval-scope.json" in base_policies or strict_scope:
+        base_scope = scope_rows(base_policies.get("approval-scope.json", {}))
         extra_permissions = sorted(scope - base_scope - approved_permissions)
         if extra_permissions:
-            print("::warning title=Handover least privilege::New scope permissions have no matching exact approval. See the policy summary.")
+            if not strict_scope:
+                print("::warning title=Handover least privilege::New scope permissions have no matching exact approval. See the policy summary.")
+            heading = "Least-privilege violation" if strict_scope else "Least-privilege warning"
             summary.extend([
                 "",
-                "### Least-privilege warning",
+                f"### {heading}",
                 "",
                 "These newly allowed change types have no matching exact approval.",
                 "",
@@ -126,6 +131,8 @@ def main():
         destination.write("\n".join(summary) + "\n")
     if mismatches:
         raise SystemExit("Policy consistency check failed: exact approvals are missing scope permissions.")
+    if strict_scope and extra_permissions:
+        raise SystemExit("Strict scope check failed: new scope permissions are missing exact approvals.")
 
 
 if __name__ == "__main__":
