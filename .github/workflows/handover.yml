@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
   workflow_dispatch:
 permissions:
   contents: read
@@ -49,6 +50,7 @@ jobs:
         shell: bash
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          STRICT_SCOPE: ${{ vars.HANDOVER_STRICT_SCOPE == 'true' || contains(github.event.pull_request.labels.*.name, 'strict-handover-scope') }}
         run: python3 -I .github/scripts/summarize_handover_policy.py
 
       - name: Verify handover approvals
