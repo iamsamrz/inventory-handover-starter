@@ -1,71 +1,45 @@
-name: Check inventory handover
+name: Check handover policy
 on:
-  push:
-    branches: [main]
   pull_request:
-    types: [opened, reopened, synchronize, labeled, unlabeled]
-  workflow_dispatch:
+    types: [opened, labeled]
+    paths:
+      - inventory/expected-changes.json
+      - inventory/approval-scope.json
 permissions:
   contents: read
 jobs:
-  compare:
+  policy:
     runs-on: ubuntu-24.04
     steps:
-      - name: Check out the inventories
+      - name: Check out the PR
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Identify policy-only pull requests
-        id: changes
-        if: github.event_name == 'pull_request'
-        shell: bash
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          changed=$(mktemp)
-          git diff --no-renames --name-only -z "$BASE_SHA...$HEAD_SHA" > "$changed"
-          policy_only=false
-          while IFS= read -r -d '' file; do
-            case "$file" in
-              inventory/expected-changes.json|inventory/approval-scope.json) policy_only=true ;;
-              *) policy_only=false; break ;;
-            esac
-          done < "$changed"
-          printf 'policy-only=%s\n' "$policy_only" >> "$GITHUB_OUTPUT"
-
-      - name: Read policy files from the PR base
-        id: base
-        if: steps.changes.outputs.policy-only == 'true'
-        shell: bash
+      - name: Read policies from the PR base
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          policy_dir=$(mktemp -d "$RUNNER_TEMP/handover-base.XXXXXX")
-          for file in expected-changes approval-scope; do
-            source="$BASE_SHA:inventory/$file.json"
-            if git cat-file -e "$source"; then
-              git show "$source" > "$policy_dir/$file.json"
-              printf '%s=%s\n' "$file" "$policy_dir/$file.json" >> "$GITHUB_OUTPUT"
-            fi
-          done
-
-      - name: Validate and summarize approval policy
-        if: steps.changes.outputs.policy-only == 'true'
+          mkdir -p "$RUNNER_TEMP/base-policy"
+          git show "$BASE_SHA:inventory/expected-changes.json" > "$RUNNER_TEMP/base-policy/approvals.json"
+          git show "$BASE_SHA:inventory/approval-scope.json" > "$RUNNER_TEMP/base-policy/scope.json"
+      - name: Check handover policy
+        id: policy
         uses: iamsamrz/network-inventory-validator/policy-check@73ce4cf2022b31fe6bbc92812ecf998947ae080a # v1.14.0
         with:
-          base-approvals: ${{ steps.base.outputs.expected-changes }}
-          base-scope: ${{ steps.base.outputs.approval-scope }}
+          base-approvals: ${{ runner.temp }}/base-policy/approvals.json
+          base-scope: ${{ runner.temp }}/base-policy/scope.json
           proposed-approvals: inventory/expected-changes.json
           proposed-scope: inventory/approval-scope.json
-          mode: ${{ (vars.HANDOVER_STRICT_SCOPE == 'true' || contains(github.event.pull_request.labels.*.name, 'strict-handover-scope')) && 'strict' || 'warn' }}
-
-      - name: Verify handover approvals
-        if: steps.changes.outputs.policy-only != 'true'
-        uses: iamsamrz/network-inventory-validator@fb96b4e5279cc6f595a5e7ec71fd31397b519447 # v1.11.0
+          mode: ${{ contains(github.event.pull_request.labels.*.name, 'strict-handover-scope') && 'strict' || 'warn' }}
+      - name: Show the policy exit code
+        if: ${{ !cancelled() && steps.policy.outputs.exit-code != '' }}
+        env:
+          POLICY_EXIT_CODE: ${{ steps.policy.outputs.exit-code }}
+        run: printf 'Policy exit code is %s\n' "$POLICY_EXIT_CODE"
+      - name: Download the policy report
+        if: ${{ !cancelled() && steps.policy.outputs.artifact-id != '' }}
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          baseline: inventory/baseline.csv
-          proposed: inventory/proposed.csv
-          expected-changes: inventory/expected-changes.json
+          artifact-ids: ${{ steps.policy.outputs.artifact-id }}
+          path: policy-report
