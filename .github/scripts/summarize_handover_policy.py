@@ -62,6 +62,7 @@ def main():
         ("approval-scope.json", "read_approval_scope", "Scope permissions", scope_rows,
          ("Site ID", "Change type")),
     )
+    proposed_policies = {}
     for filename, reader, title, rows, columns in policies:
         path = Path("inventory") / filename
         validate = validator[reader]
@@ -72,6 +73,7 @@ def main():
         except (OSError, ValueError) as error:
             raise SystemExit(f"{path}: {error}") from None
         print(f"{path}: valid")
+        proposed_policies[filename] = proposed
 
         summary.extend([f"### {title}", ""])
         try:
@@ -82,8 +84,26 @@ def main():
             summarize_changes(summary, columns, rows(previous), rows(proposed))
         summary.append("")
 
+    approvals = approval_rows(proposed_policies["expected-changes.json"])
+    scope = scope_rows(proposed_policies["approval-scope.json"])
+    mismatches = sorted({(site, kind) for site, kind, _, _ in approvals} - scope)
+    summary.extend(["### Policy consistency", ""])
+    if mismatches:
+        summary.extend([
+            "These exact approvals need a corresponding scope permission.",
+            "",
+            "| Site ID | Change type missing from scope |",
+            "| --- | --- |",
+        ])
+        for site, kind in mismatches:
+            summary.append(f"| {markdown_cell(site)} | {markdown_cell(kind)} |")
+    else:
+        summary.append("Every exact approval is covered by the scope.")
+
     with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as destination:
         destination.write("\n".join(summary) + "\n")
+    if mismatches:
+        raise SystemExit("Policy consistency check failed: exact approvals are missing scope permissions.")
 
 
 if __name__ == "__main__":
