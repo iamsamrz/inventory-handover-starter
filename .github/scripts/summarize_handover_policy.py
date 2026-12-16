@@ -63,6 +63,7 @@ def main():
          ("Site ID", "Change type")),
     )
     proposed_policies = {}
+    base_policies = {}
     for filename, reader, title, rows, columns in policies:
         path = Path("inventory") / filename
         validate = validator[reader]
@@ -81,12 +82,14 @@ def main():
         except (OSError, ValueError):
             summary.append("The base policy is invalid, so a change summary is unavailable.")
         else:
+            base_policies[filename] = previous
             summarize_changes(summary, columns, rows(previous), rows(proposed))
         summary.append("")
 
     approvals = approval_rows(proposed_policies["expected-changes.json"])
     scope = scope_rows(proposed_policies["approval-scope.json"])
-    mismatches = sorted({(site, kind) for site, kind, _, _ in approvals} - scope)
+    approved_permissions = {(site, kind) for site, kind, _, _ in approvals}
+    mismatches = sorted(approved_permissions - scope)
     summary.extend(["### Policy consistency", ""])
     if mismatches:
         summary.extend([
@@ -99,6 +102,25 @@ def main():
             summary.append(f"| {markdown_cell(site)} | {markdown_cell(kind)} |")
     else:
         summary.append("Every exact approval is covered by the scope.")
+
+    if "approval-scope.json" in base_policies:
+        base_scope = scope_rows(base_policies["approval-scope.json"])
+        extra_permissions = sorted(scope - base_scope - approved_permissions)
+        if extra_permissions:
+            print("::warning title=Handover least privilege::New scope permissions have no matching exact approval. See the policy summary.")
+            summary.extend([
+                "",
+                "### Least-privilege warning",
+                "",
+                "These newly allowed change types have no matching exact approval.",
+                "",
+                "| Site ID | Newly allowed change type |",
+                "| --- | --- |",
+            ])
+            for site, kind in extra_permissions:
+                summary.append(f"| {markdown_cell(site)} | {markdown_cell(kind)} |")
+    else:
+        summary.extend(["", "Least-privilege comparison skipped because the base scope is invalid."])
 
     with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as destination:
         destination.write("\n".join(summary) + "\n")

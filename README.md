@@ -35,7 +35,9 @@ Open a policy-only PR that changes just the approval JSON, the scope JSON,
 or both. The regular handover check validates the policy files on that PR. Its Actions
 summary lists added and removed exact approvals and scope permissions. It also lists any exact
 approval missing its site and change type in the scope, and fails validation
-until the approval and scope agree.
+until the approval and scope agree. Newly added scope permissions without an
+exact approval appear as least-privilege warnings in the summary. These
+warnings allow the policy check to pass.
 Any PR that also changes inventory runs the full comparison. Merge the
 policy changes first, then open and label the proposed inventory PR. The included scope allows only
 the three fictional changes already approved on the starter's default branch.
