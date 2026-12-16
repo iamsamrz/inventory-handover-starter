@@ -1,5 +1,17 @@
 {
-  "demo-01": ["owner_changed"],
-  "demo-02": ["removed"],
-  "demo-03": ["added"]
+  "demo-01": [
+    "owner_changed"
+  ],
+  "demo-02": [
+    "removed"
+  ],
+  "demo-03": [
+    "added"
+  ],
+  "demo-04": [
+    "added"
+  ],
+  "demo-05": [
+    "removed"
+  ]
 }
