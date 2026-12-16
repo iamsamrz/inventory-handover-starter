@@ -54,7 +54,7 @@ jobs:
 
       - name: Validate and summarize approval policy
         if: steps.changes.outputs.policy-only == 'true'
-        uses: iamsamrz/network-inventory-validator/policy-check@73ce4cf2022b31fe6bbc92812ecf998947ae080a # v1.14.0
+        uses: iamsamrz/network-inventory-validator/policy-check@27b7ae820a46129fbbba19df44a48caaeab4c055 # v1.15.0
         with:
           base-approvals: ${{ steps.base.outputs.expected-changes }}
           base-scope: ${{ steps.base.outputs.approval-scope }}
