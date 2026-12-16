@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   compare:
     runs-on: ubuntu-24.04
@@ -53,14 +54,36 @@ jobs:
           done
 
       - name: Validate and summarize approval policy
+        id: policy
         if: steps.changes.outputs.policy-only == 'true'
-        uses: iamsamrz/network-inventory-validator/policy-check@65a6ed4c765d2d612bc15504cffe3eba7460c7b7 # v1.12.1
+        uses: iamsamrz/network-inventory-validator/policy-check@c8b39a9cdf56705a8194c86a8e6ae9eef087e92c # v1.13.0
         with:
           base-approvals: ${{ steps.base.outputs.expected-changes }}
           base-scope: ${{ steps.base.outputs.approval-scope }}
           proposed-approvals: inventory/expected-changes.json
           proposed-scope: inventory/approval-scope.json
           mode: ${{ (vars.HANDOVER_STRICT_SCOPE == 'true' || contains(github.event.pull_request.labels.*.name, 'strict-handover-scope')) && 'strict' || 'warn' }}
+
+      - name: Download and verify the released policy report
+        if: steps.changes.outputs.policy-only == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.policy.outputs.artifact-id }}
+          POLICY_EXIT: ${{ steps.policy.outputs.exit-code }}
+        run: |
+          test "$POLICY_EXIT" = 0
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          printf 'Policy exit code: %s; report artifact ID: %s\n' "$POLICY_EXIT" "$ARTIFACT_ID"
+          for delay in 0 2 4 8; do
+            sleep "$delay"
+            if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$RUNNER_TEMP/policy.zip" &&
+               unzip -p "$RUNNER_TEMP/policy.zip" policy-report.json > "$RUNNER_TEMP/policy-report.json" &&
+               jq -e '.status == "passed" and .mode == "strict" and (.changes.approvals.added | any(.site_id == "demo-02" and .change_type == "removed"))' "$RUNNER_TEMP/policy-report.json"; then
+              exit 0
+            fi
+          done
+          exit 1
 
       - name: Verify handover approvals
         if: steps.changes.outputs.policy-only != 'true'
