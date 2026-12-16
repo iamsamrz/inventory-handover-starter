@@ -38,6 +38,13 @@ approval missing its site and change type in the scope, and fails validation
 until the approval and scope agree. Newly added scope permissions without an
 exact approval appear as least-privilege warnings in the summary. These
 warnings allow the policy check to pass.
+
+Apply the `strict-handover-scope` label to a policy-only PR, or set the
+repository Actions variable `HANDOVER_STRICT_SCOPE` to `true` to opt in for
+every policy-only PR. In strict mode, newly granted permissions without a
+matching exact approval fail the check and appear as least-privilege
+violations. A missing scope permission for an exact approval fails in
+either mode.
 Any PR that also changes inventory runs the full comparison. Merge the
 policy changes first, then open and label the proposed inventory PR. The included scope allows only
 the three fictional changes already approved on the starter's default branch.
