@@ -2,7 +2,15 @@
 
 Try the Network Inventory Handover Check with fictional inventory snapshots and a reviewed approval file. The workflow compares the two CSVs and uploads a JSON report whether the approval check passes or fails.
 
-[Marketplace action](https://github.com/marketplace/actions/network-inventory-handover-check) · [Live browser demo](https://www.samzemeer.com/#handover-demo)
+[Marketplace action](https://github.com/marketplace/actions/network-inventory-handover-check) · [Open the live handover comparison](https://www.samzemeer.com/#handover-demo)
+
+The demo opens in the Network Inventory Validator section of the portfolio with both fictional snapshots loaded. Select **Compare** to see the changes.
+
+## What the ownership check covers
+
+The starter compares baseline and proposed inventory CSVs by `site_id`. The `owner` column records the team responsible for each site in the inventory. For example, the sample transfers `demo-01` from Network Operations to Field Engineering. The workflow checks that the transfer, along with any site additions or removals, exactly matches the reviewed approval file.
+
+The owner field represents ongoing responsibility. Temporary coverage, expiry dates, and device-level ownership are outside the sample's scope. The workflow validates the inventory records and produces a report.
 
 ## Try an unapproved owner change
 
